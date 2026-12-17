@@ -13,6 +13,18 @@ git clone "$repository" "$directory" || { echo "Failed to clone repository"; exi
 
 cd "$directory" || { echo "Failed to cd into $directory"; exit 1; }
 
+echo "Preparing persistent data directory..."
+data_directory="/mnt/user/appdata/workout-tracker/data"
+mkdir -p "$data_directory"
+
+if [ ! -f "$data_directory/exercises.json" ]; then
+    cp data/exercises.json "$data_directory/exercises.json"
+fi
+
+if [ ! -f "$data_directory/workouts.json" ]; then
+    cp data/workouts.json "$data_directory/workouts.json"
+fi
+
 echo "Building container..."
 docker build -t "$container:latest" .
 
