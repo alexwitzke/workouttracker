@@ -40,6 +40,7 @@ test('starts with the default exercise catalog and serves the offline frontend',
   assert.doesNotMatch(page, /id="add-entry"/);
   assert.doesNotMatch(page, /id="set-count"/);
   assert.match(page, /id="new-exercise-set-count"/);
+  assert.doesNotMatch(page, /Gesamt: ∑/);
   const picoResponse = await fetch(`${baseUrl}/vendor/pico/pico.min.css`);
   assert.equal(picoResponse.status, 200);
 });

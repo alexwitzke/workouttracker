@@ -528,14 +528,12 @@
           header.append(date, remove);
           card.append(header);
 
-          let total = 0;
           for (const entry of workout.entries) {
             const exercise = exercises.find((item) => item.id === entry.exerciseId);
             const line = document.createElement('p');
             const name = document.createElement('strong');
             name.textContent = exercise ? exercise.name : entry.exerciseId;
             const sets = entry.sets.join(' - ');
-            total += entry.sets.reduce((sum, reps) => sum + reps, 0);
             line.append(name, document.createTextNode(`: ${sets}  (∑ ${entry.sets.reduce((sum, reps) => sum + reps, 0)})`));
             card.append(line);
             if (entry.notes) {
@@ -545,11 +543,6 @@
               card.append(notes);
             }
           }
-
-          const summary = document.createElement('p');
-          summary.className = 'muted';
-          summary.textContent = `Gesamt: ∑ ${total}`;
-          card.append(summary);
           historyContainer.append(card);
         }
       }
