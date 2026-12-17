@@ -11,6 +11,20 @@ npm start
 
 Danach ist die Anwendung unter <http://localhost:3000> erreichbar. `npm test` führt die API-Tests aus.
 
+## Mit Bash klonen und einrichten
+
+Im Terminal Repository klonen, in den Projektordner wechseln und Abhängigkeiten installieren:
+
+```bash
+git clone https://github.com/alexwitzke/workouttracker.git
+cd workouttracker
+npm install
+npm test
+npm start
+```
+
+Die Anwendung läuft anschließend unter <http://localhost:3000>.
+
 ## Docker / Unraid
 
 Im Projektverzeichnis das Image bauen:
