@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { after, before, test } = require('node:test');
 const { createApp } = require('../server');
-const { isoWeek, mondayOfWeek } = require('../public/week-utils');
+const { aggregateDaily } = require('../public/chart-utils');
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'workout-tracker-'));
 const server = createApp({ dataDir }).listen(0);
@@ -90,12 +90,18 @@ test('creates unique exercise IDs and rejects duplicate names', async () => {
   assert.equal(duplicate.status, 409);
 });
 
-test('calculates ISO calendar weeks correctly across year boundaries', () => {
-  assert.equal(isoWeek('2026-12-08'), '2026-W50');
-  assert.equal(isoWeek('2026-12-15'), '2026-W51');
-  assert.equal(isoWeek('2026-12-31'), '2026-W53');
-  assert.equal(isoWeek('2027-01-01'), '2026-W53');
-  assert.equal(isoWeek('2027-01-04'), '2027-W01');
-  assert.equal(mondayOfWeek('2026-W50').toISOString(), '2026-12-07T00:00:00.000Z');
-  assert.equal(mondayOfWeek('2027-W01').toISOString(), '2027-01-04T00:00:00.000Z');
+test('aggregates workout values per training day', () => {
+  const workouts = [
+    { date: '2026-12-15', entries: [{ exerciseId: 'pushups', sets: [17, 12, 8, 7] }] },
+    { date: '2026-12-11', entries: [{ exerciseId: 'pushups', sets: [13, 9, 8, 7] }] },
+    { date: '2026-12-08', entries: [{ exerciseId: 'pushups', sets: [16, 11, 7, 6] }] },
+  ];
+
+  assert.deepEqual([...aggregateDaily(workouts, 'pushups', 'total')], [
+    ['2026-12-08', 40],
+    ['2026-12-11', 37],
+    ['2026-12-15', 44],
+  ]);
+  assert.equal(aggregateDaily(workouts, 'pushups', 'max').get('2026-12-15'), 17);
+  assert.equal(aggregateDaily(workouts, 'pushups', 'average').get('2026-12-15'), 11);
 });

@@ -223,7 +223,7 @@
       <nav role="tab-control" aria-label="Bereiche">
         <ul>
           <li><label for="tab-record" class="active" role="tab" aria-controls="record-panel" aria-selected="true">Training erfassen</label></li>
-          <li><label for="tab-chart" role="tab" aria-controls="chart-panel" aria-selected="false">Wochen-Entwicklung</label></li>
+          <li><label for="tab-chart" role="tab" aria-controls="chart-panel" aria-selected="false">Tages-Entwicklung</label></li>
           <li><label for="tab-history" role="tab" aria-controls="history-panel" aria-selected="false">Trainingsverlauf</label></li>
         </ul>
       </nav>
@@ -260,7 +260,7 @@
 
           <input hidden type="radio" name="tabs" id="tab-chart">
           <section class="panel" id="chart-panel" role="tabpanel" aria-labelledby="chart-heading">
-            <h2 id="chart-heading">Wochen-Entwicklung</h2>
+            <h2 id="chart-heading">Tages-Entwicklung</h2>
             <div class="inline-controls">
               <label for="chart-exercise">Übung
                 <select id="chart-exercise"></select>
@@ -274,7 +274,7 @@
               </label>
             </div>
             <div class="chart-wrap">
-              <canvas id="weekly-chart" role="img" aria-label="Liniendiagramm der wöchentlichen Trainingsentwicklung"></canvas>
+              <canvas id="weekly-chart" role="img" aria-label="Liniendiagramm der täglichen Trainingsentwicklung"></canvas>
             </div>
             <p id="chart-caption" class="chart-caption" aria-live="polite"></p>
           </section>
@@ -289,7 +289,7 @@
       </div>
     </main>
 
-    <script src="/week-utils.js"></script>
+    <script src="/chart-utils.js"></script>
     <script>
       const workoutForm = document.querySelector('#workout-form');
       const entriesContainer = document.querySelector('#entries');
@@ -300,6 +300,7 @@
       const chartContext = chartCanvas.getContext('2d');
       let exercises = [];
       let workouts = [];
+      const { aggregateDaily } = ChartUtils;
 
       function todayLocal() {
         const now = new Date();
@@ -442,8 +443,6 @@
         updateRemoveButtons();
       }
 
-      const { isoWeek, mondayOfWeek } = WeekUtils;
-
       function drawChart() {
         const bounds = chartCanvas.getBoundingClientRect();
         if (!bounds.width) return;
@@ -462,17 +461,7 @@
         const plotHeight = height - top - bottom;
         const exerciseId = exerciseSelect.value;
         const metric = document.querySelector('#chart-metric').value;
-        const weekly = new Map();
-
-        for (const workout of workouts) {
-          const key = isoWeek(workout.date);
-          for (const entry of workout.entries) {
-            if (entry.exerciseId !== exerciseId) continue;
-            const values = weekly.get(key) || [];
-            values.push(...entry.sets);
-            weekly.set(key, values);
-          }
-        }
+        const daily = aggregateDaily(workouts, exerciseId, metric);
 
         chartContext.clearRect(0, 0, width, height);
         const style = getComputedStyle(document.documentElement);
@@ -484,34 +473,19 @@
         chartContext.strokeStyle = mutedColor;
         chartContext.lineWidth = 1;
 
-        const keys = [...weekly.keys()].sort((left, right) =>
-          mondayOfWeek(left).getTime() - mondayOfWeek(right).getTime());
+        const keys = [...daily.keys()];
         const caption = document.querySelector('#chart-caption');
         if (!keys.length) {
           chartContext.fillStyle = mutedColor;
           chartContext.textAlign = 'center';
           chartContext.fillText('Noch keine Daten für diese Übung.', width / 2, height / 2);
-          caption.textContent = 'Wochen ohne Training werden als Lücken dargestellt.';
+          caption.textContent = 'Nur Trainingstage mit Einträgen für die ausgewählte Übung werden dargestellt.';
           return;
         }
 
-        const metricValues = new Map();
-        for (const [key, values] of weekly) {
-          const total = values.reduce((sum, value) => sum + value, 0);
-          metricValues.set(key, metric === 'total' ? total
-            : metric === 'max' ? Math.max(...values)
-              : total / values.length);
-        }
+        const points = keys.map((key) => ({ key, value: daily.get(key) }));
 
-        const start = mondayOfWeek(keys[0]);
-        const end = mondayOfWeek(keys[keys.length - 1]);
-        const points = [];
-        for (const date = new Date(start); date <= end; date.setUTCDate(date.getUTCDate() + 7)) {
-          const key = isoWeek(date.toISOString().slice(0, 10));
-          points.push({ key, value: metricValues.get(key) ?? null });
-        }
-
-        const maxValue = Math.max(...metricValues.values(), 1);
+        const maxValue = Math.max(...daily.values(), 1);
         const axisMax = Math.ceil(maxValue / 5) * 5 || 5;
         chartContext.textAlign = 'right';
         chartContext.textBaseline = 'middle';
@@ -564,12 +538,16 @@
         const labelStep = Math.max(1, Math.ceil(points.length / 6));
         points.forEach((point, index) => {
           if (index % labelStep === 0 || index === points.length - 1) {
-            chartContext.fillText(point.key, xFor(index), height - bottom + 12);
+            const date = new Date(`${point.key}T00:00:00`);
+            chartContext.fillText(date.toLocaleDateString('de-DE', {
+              day: '2-digit',
+              month: '2-digit',
+            }), xFor(index), height - bottom + 12);
           }
         });
         const metricLabel = metric === 'total' ? 'Gesamtwiederholungen'
           : metric === 'max' ? 'Maximaler Satz' : 'Durchschnitt pro Satz';
-        caption.textContent = `${metricLabel} je ISO-Kalenderwoche; Wochen ohne Training bleiben leer.`;
+        caption.textContent = `${metricLabel} je Trainingstag.`;
       }
 
       function renderHistory() {
