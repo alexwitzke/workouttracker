@@ -164,6 +164,28 @@ function createApp(options = {}) {
     });
 
     const workouts = readJsonArray(workoutFile);
+    const existingWorkout = workouts.find((workout) => workout.date === date);
+    if (existingWorkout) {
+      for (const entry of normalizedEntries) {
+        const existingEntryIndex = existingWorkout.entries.findIndex(
+          (item) => item.exerciseId === entry.exerciseId,
+        );
+        if (existingEntryIndex >= 0) {
+          existingWorkout.entries[existingEntryIndex] = entry;
+        } else {
+          existingWorkout.entries.push(entry);
+        }
+      }
+      if (notes.trim()) {
+        existingWorkout.notes = existingWorkout.notes
+          ? `${existingWorkout.notes}\n${notes.trim()}`
+          : notes.trim();
+      }
+      writeJsonAtomically(workoutFile, workouts);
+      response.status(200).json(existingWorkout);
+      return;
+    }
+
     let id = Date.now();
     while (workouts.some((workout) => Number(workout.id) === id)) {
       id += 1;

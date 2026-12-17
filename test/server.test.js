@@ -72,6 +72,23 @@ test('validates, saves, sorts, and deletes workout data', async () => {
   const listResponse = await fetch(`${baseUrl}/api/workouts`);
   assert.equal((await listResponse.json())[0].id, created.id);
 
+  const mergeResponse = await fetch(`${baseUrl}/api/workouts`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      date: '2026-12-15',
+      entries: [{ exerciseId: 'pushups', sets: [17, 12, 8, 7] }],
+      notes: 'Später am Tag',
+    }),
+  });
+  assert.equal(mergeResponse.status, 200);
+  const merged = await mergeResponse.json();
+  assert.equal(merged.id, created.id);
+  assert.equal(merged.entries.length, 2);
+  assert.equal(merged.entries[1].exerciseId, 'pushups');
+  assert.match(merged.notes, /Gutes Training/);
+  assert.match(merged.notes, /Später am Tag/);
+
   const deleteResponse = await fetch(`${baseUrl}/api/workouts/${created.id}`, { method: 'DELETE' });
   assert.equal(deleteResponse.status, 204);
   assert.deepEqual(await (await fetch(`${baseUrl}/api/workouts`)).json(), []);
