@@ -289,6 +289,7 @@
       </div>
     </main>
 
+    <script src="/week-utils.js"></script>
     <script>
       const workoutForm = document.querySelector('#workout-form');
       const entriesContainer = document.querySelector('#entries');
@@ -441,25 +442,7 @@
         updateRemoveButtons();
       }
 
-      function isoWeek(dateString) {
-        const date = new Date(`${dateString}T00:00:00.000Z`);
-        const weekday = date.getUTCDay() || 7;
-        date.setUTCDate(date.getUTCDate() + 4 - weekday);
-        const year = date.getUTCFullYear();
-        const yearStart = new Date(Date.UTC(year, 0, 1));
-        const week = Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
-        return `${year}-W${String(week).padStart(2, '0')}`;
-      }
-
-      function mondayOfWeek(weekKey) {
-        const [yearText, weekText] = weekKey.split('-W');
-        const year = Number(yearText);
-        const week = Number(weekText);
-        const janFourth = new Date(Date.UTC(year, 0, 4));
-        const weekday = janFourth.getUTCDay() || 7;
-        janFourth.setUTCDate(janFourth.getUTCDate() - weekday + 1 + (week - 1) * 7);
-        return janFourth;
-      }
+      const { isoWeek, mondayOfWeek } = WeekUtils;
 
       function drawChart() {
         const bounds = chartCanvas.getBoundingClientRect();
@@ -501,7 +484,8 @@
         chartContext.strokeStyle = mutedColor;
         chartContext.lineWidth = 1;
 
-        const keys = [...weekly.keys()].sort();
+        const keys = [...weekly.keys()].sort((left, right) =>
+          mondayOfWeek(left).getTime() - mondayOfWeek(right).getTime());
         const caption = document.querySelector('#chart-caption');
         if (!keys.length) {
           chartContext.fillStyle = mutedColor;
