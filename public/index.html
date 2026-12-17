@@ -538,17 +538,18 @@
             total += entry.sets.reduce((sum, reps) => sum + reps, 0);
             line.append(name, document.createTextNode(`: ${sets}  (∑ ${entry.sets.reduce((sum, reps) => sum + reps, 0)})`));
             card.append(line);
+            if (entry.notes) {
+              const notes = document.createElement('p');
+              notes.className = 'muted';
+              notes.textContent = entry.notes;
+              card.append(notes);
+            }
           }
 
           const summary = document.createElement('p');
           summary.className = 'muted';
           summary.textContent = `Gesamt: ∑ ${total}`;
           card.append(summary);
-          if (workout.notes) {
-            const notes = document.createElement('p');
-            notes.textContent = workout.notes;
-            card.append(notes);
-          }
           historyContainer.append(card);
         }
       }

@@ -9,10 +9,10 @@
       },
       {
         "exerciseId": "pushups",
-        "sets": [17, 12, 8, 7]
+        "sets": [17, 12, 8, 7],
+        "notes": ""
       }
-    ],
-    "notes": ""
+    ]
   },
   {
     "id": 1797492431401,
@@ -24,10 +24,10 @@
       },
       {
         "exerciseId": "pushups",
-        "sets": [13, 9, 8, 7]
+        "sets": [13, 9, 8, 7],
+        "notes": "Abends"
       }
-    ],
-    "notes": ""
+    ]
   },
   {
     "id": 1797492471096,

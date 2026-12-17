@@ -86,8 +86,8 @@ test('validates, saves, sorts, and deletes workout data', async () => {
   assert.equal(merged.id, created.id);
   assert.equal(merged.entries.length, 2);
   assert.equal(merged.entries[1].exerciseId, 'pushups');
-  assert.match(merged.notes, /Gutes Training/);
-  assert.match(merged.notes, /Später am Tag/);
+  assert.equal(merged.entries[0].notes, 'Gutes Training');
+  assert.equal(merged.entries[1].notes, 'Später am Tag');
 
   const deleteResponse = await fetch(`${baseUrl}/api/workouts/${created.id}`, { method: 'DELETE' });
   assert.equal(deleteResponse.status, 204);
@@ -161,5 +161,6 @@ test('migrates separate workouts on the same day into one record', () => {
   assert.equal(migrated.length, 1);
   assert.equal(migrated[0].id, 2);
   assert.deepEqual(migrated[0].entries.map((entry) => entry.exerciseId), ['pullups', 'pushups']);
-  assert.equal(migrated[0].notes, 'Nachmittags');
+  assert.equal(migrated[0].entries[0].notes, undefined);
+  assert.equal(migrated[0].entries[1].notes, 'Nachmittags');
 });

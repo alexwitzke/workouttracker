@@ -58,31 +58,40 @@ function mergeWorkoutsByDate(workouts) {
   for (const workout of [...workouts].sort((left, right) =>
     Number(left.id) - Number(right.id))) {
     if (!workout || typeof workout.date !== 'string') continue;
+    const workoutNote = typeof workout.notes === 'string' ? workout.notes.trim() : '';
+    const entries = (Array.isArray(workout.entries) ? workout.entries : []).map((entry) => {
+      const entryNote = typeof entry.notes === 'string' ? entry.notes.trim() : '';
+      const notes = workoutNote
+        ? (entryNote ? `${entryNote}\n${workoutNote}` : workoutNote)
+        : entryNote;
+      return { ...entry, ...(notes ? { notes } : {}) };
+    });
     const existing = mergedByDate.get(workout.date);
     if (!existing) {
       mergedByDate.set(workout.date, {
         id: workout.id,
         date: workout.date,
-        entries: [...(Array.isArray(workout.entries) ? workout.entries : [])],
-        notes: typeof workout.notes === 'string' ? workout.notes : '',
+        entries,
       });
       continue;
     }
 
     existing.id = workout.id;
-    for (const entry of Array.isArray(workout.entries) ? workout.entries : []) {
+    for (const entry of entries) {
       const index = existing.entries.findIndex((item) => item.exerciseId === entry.exerciseId);
       if (index >= 0) {
-        existing.entries[index] = entry;
+        const existingNote = typeof existing.entries[index].notes === 'string'
+          ? existing.entries[index].notes.trim()
+          : '';
+        const entryNote = typeof entry.notes === 'string' ? entry.notes.trim() : '';
+        existing.entries[index] = {
+          ...entry,
+          ...(existingNote || entryNote
+            ? { notes: [existingNote, entryNote].filter(Boolean).join('\n') }
+            : {}),
+        };
       } else {
         existing.entries.push(entry);
-      }
-    }
-    if (typeof workout.notes === 'string' && workout.notes.trim()) {
-      if (existing.notes && existing.notes !== workout.notes) {
-        existing.notes = `${existing.notes}\n${workout.notes.trim()}`;
-      } else if (!existing.notes) {
-        existing.notes = workout.notes.trim();
       }
     }
   }
@@ -204,7 +213,14 @@ function createApp(options = {}) {
         throw new HttpError(400, `Diese Übung benötigt genau ${exercise.setCount} Sätze mit jeweils 1 bis 1000 Wiederholungen.`);
       }
 
-      return { exerciseId: entry.exerciseId, sets: entry.sets };
+      const entryNotes = typeof entry.notes === 'string'
+        ? entry.notes.trim()
+        : notes.trim();
+      return {
+        exerciseId: entry.exerciseId,
+        sets: entry.sets,
+        ...(entryNotes ? { notes: entryNotes } : {}),
+      };
     });
 
     const workouts = readJsonArray(workoutFile);
@@ -215,15 +231,19 @@ function createApp(options = {}) {
           (item) => item.exerciseId === entry.exerciseId,
         );
         if (existingEntryIndex >= 0) {
-          existingWorkout.entries[existingEntryIndex] = entry;
+          const existingNote = typeof existingWorkout.entries[existingEntryIndex].notes === 'string'
+            ? existingWorkout.entries[existingEntryIndex].notes.trim()
+            : '';
+          const entryNote = typeof entry.notes === 'string' ? entry.notes.trim() : '';
+          existingWorkout.entries[existingEntryIndex] = {
+            ...entry,
+            ...(existingNote || entryNote
+              ? { notes: [existingNote, entryNote].filter(Boolean).join('\n') }
+              : {}),
+          };
         } else {
           existingWorkout.entries.push(entry);
         }
-      }
-      if (notes.trim()) {
-        existingWorkout.notes = existingWorkout.notes
-          ? `${existingWorkout.notes}\n${notes.trim()}`
-          : notes.trim();
       }
       writeJsonAtomically(workoutFile, workouts);
       response.status(200).json(existingWorkout);
@@ -234,7 +254,7 @@ function createApp(options = {}) {
     while (workouts.some((workout) => Number(workout.id) === id)) {
       id += 1;
     }
-    const workout = { id, date, entries: normalizedEntries, notes: notes.trim() };
+    const workout = { id, date, entries: normalizedEntries };
     workouts.push(workout);
     writeJsonAtomically(workoutFile, workouts);
     response.status(201).json(workout);
