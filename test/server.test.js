@@ -36,6 +36,8 @@ test('starts with the default exercise catalog and serves the offline frontend',
   assert.match(page, /id="tab-record"/);
   assert.match(page, /id="tab-chart"/);
   assert.match(page, /id="tab-history"/);
+  assert.match(page, /id="workout-exercise"/);
+  assert.doesNotMatch(page, /id="add-entry"/);
   const picoResponse = await fetch(`${baseUrl}/vendor/pico/pico.min.css`);
   assert.equal(picoResponse.status, 200);
 });

@@ -238,8 +238,13 @@
               <label for="workout-date">Datum</label>
               <input id="workout-date" name="date" type="date" required>
 
-              <div id="entries"></div>
-              <button id="add-entry" type="button" class="secondary outline">+ Übung hinzufügen</button>
+              <label for="workout-exercise">Übung
+                <select id="workout-exercise" name="exerciseId" required></select>
+              </label>
+
+              <label for="set-count">Anzahl der Sätze</label>
+              <input id="set-count" type="number" min="1" max="30" step="1" value="4" required>
+              <div id="repetition-fields" class="reps-grid"></div>
 
               <label for="workout-notes">Notizen <small>(optional)</small></label>
               <textarea id="workout-notes" name="notes" rows="2" maxlength="1000"></textarea>
@@ -292,9 +297,11 @@
     <script src="/chart-utils.js"></script>
     <script>
       const workoutForm = document.querySelector('#workout-form');
-      const entriesContainer = document.querySelector('#entries');
       const formMessage = document.querySelector('#form-message');
       const exerciseSelect = document.querySelector('#chart-exercise');
+      const workoutExerciseSelect = document.querySelector('#workout-exercise');
+      const setCount = document.querySelector('#set-count');
+      const repetitionFields = document.querySelector('#repetition-fields');
       const historyContainer = document.querySelector('#workout-history');
       const chartCanvas = document.querySelector('#weekly-chart');
       const chartContext = chartCanvas.getContext('2d');
@@ -368,79 +375,11 @@
         return [];
       }
 
-      function prefillFirstEntry() {
-        const select = entriesContainer.querySelector('.entry-card select');
-        if (select) select.dispatchEvent(new Event('change'));
-      }
-
-      function updateRemoveButtons() {
-        const cards = [...entriesContainer.querySelectorAll('.entry-card')];
-        cards.forEach((card) => {
-          card.querySelector('.remove-entry').hidden = cards.length === 1;
-        });
-      }
-
-      function addEntry(selectedId = '') {
-        const card = document.createElement('div');
-        card.className = 'entry-card';
-
-        const header = document.createElement('div');
-        header.className = 'entry-header';
-        const title = document.createElement('h3');
-        title.textContent = `Übung ${entriesContainer.children.length + 1}`;
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'remove-entry secondary outline';
-        remove.textContent = 'Entfernen';
-        remove.addEventListener('click', () => {
-          card.remove();
-          [...entriesContainer.querySelectorAll('.entry-card h3')].forEach((heading, index) => {
-            heading.textContent = `Übung ${index + 1}`;
-          });
-          updateRemoveButtons();
-        });
-        header.append(title, remove);
-
-        const exerciseLabel = document.createElement('label');
-        exerciseLabel.textContent = 'Übung';
-        const select = document.createElement('select');
-        select.required = true;
-        fillExerciseSelect(select, selectedId);
-        exerciseLabel.append(select);
-
-        const countLabel = document.createElement('label');
-        countLabel.textContent = 'Anzahl der Sätze';
-        const count = document.createElement('input');
-        count.type = 'number';
-        count.min = '1';
-        count.max = '30';
-        count.step = '1';
-        count.value = '4';
-        count.required = true;
-        countLabel.append(count);
-
-        const reps = document.createElement('div');
-        reps.className = 'reps-grid';
-        createRepetitionFields(reps, Array(4).fill(''));
-
-        count.addEventListener('input', () => {
-          const amount = Number(count.value);
-          if (!Number.isInteger(amount) || amount < 1 || amount > 30) {
-            reps.replaceChildren();
-            return;
-          }
-          const currentValues = [...reps.querySelectorAll('input')].map((input) => input.value);
-          createRepetitionFields(reps, Array.from({ length: amount }, (_, index) => currentValues[index] || ''));
-        });
-        select.addEventListener('change', () => {
-          const previousSets = latestSetsFor(select.value);
-          count.value = String(previousSets.length || 4);
-          createRepetitionFields(reps, previousSets.length ? previousSets : Array(4).fill(''));
-        });
-
-        card.append(header, exerciseLabel, countLabel, reps);
-        entriesContainer.append(card);
-        updateRemoveButtons();
+      function prefillWorkoutExercise() {
+        if (!workoutExerciseSelect.value) return;
+        const previousSets = latestSetsFor(workoutExerciseSelect.value);
+        setCount.value = String(previousSets.length || 4);
+        createRepetitionFields(repetitionFields, previousSets.length ? previousSets : Array(4).fill(''));
       }
 
       function drawChart() {
@@ -615,11 +554,8 @@
           api('/api/workouts'),
         ]);
         workouts.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-        for (const card of entriesContainer.querySelectorAll('.entry-card')) {
-          const select = card.querySelector('select');
-          const selectedValue = select.value;
-          fillExerciseSelect(select, selectedValue);
-        }
+        const selectedWorkoutExercise = workoutExerciseSelect.value;
+        fillExerciseSelect(workoutExerciseSelect, selectedWorkoutExercise);
         const currentChartExercise = exerciseSelect.value;
         fillExerciseSelect(exerciseSelect, currentChartExercise);
         renderHistory();
@@ -627,7 +563,19 @@
       }
 
       document.querySelector('#workout-date').value = todayLocal();
-      addEntry();
+      createRepetitionFields(repetitionFields, Array(4).fill(''));
+
+      setCount.addEventListener('input', () => {
+        const amount = Number(setCount.value);
+        if (!Number.isInteger(amount) || amount < 1 || amount > 30) {
+          repetitionFields.replaceChildren();
+          return;
+        }
+        const currentValues = [...repetitionFields.querySelectorAll('input')].map((input) => input.value);
+        createRepetitionFields(repetitionFields, Array.from({ length: amount }, (_, index) => currentValues[index] || ''));
+      });
+
+      workoutExerciseSelect.addEventListener('change', prefillWorkoutExercise);
 
       const tabLabels = [...document.querySelectorAll('nav[role="tab-control"] label')];
       tabLabels.forEach((label) => {
@@ -644,18 +592,16 @@
         });
       });
 
-      document.querySelector('#add-entry').addEventListener('click', () => addEntry());
       document.querySelector('#chart-metric').addEventListener('change', drawChart);
       exerciseSelect.addEventListener('change', drawChart);
       window.addEventListener('resize', drawChart);
 
       workoutForm.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const cards = [...entriesContainer.querySelectorAll('.entry-card')];
-        const entries = cards.map((card) => ({
-          exerciseId: card.querySelector('select').value,
-          sets: [...card.querySelectorAll('.reps-grid input')].map((input) => Number(input.value)),
-        }));
+        const entries = [{
+          exerciseId: workoutExerciseSelect.value,
+          sets: [...repetitionFields.querySelectorAll('input')].map((input) => Number(input.value)),
+        }];
         const submit = workoutForm.querySelector('button[type="submit"]');
         submit.disabled = true;
         try {
@@ -670,10 +616,8 @@
           workoutForm.reset();
           document.querySelector('#workout-date').value = todayLocal();
           document.querySelector('#workout-notes').value = '';
-          entriesContainer.replaceChildren();
-          addEntry();
           await loadData();
-          prefillFirstEntry();
+          prefillWorkoutExercise();
           showMessage('Training gespeichert.', 'success');
         } catch (error) {
           showMessage(error.message, 'error');
@@ -694,7 +638,9 @@
           });
           input.value = '';
           await loadData();
+          fillExerciseSelect(workoutExerciseSelect, exercise.id);
           fillExerciseSelect(exerciseSelect, exercise.id);
+          prefillWorkoutExercise();
           showMessage(`${exercise.name} hinzugefügt.`, 'success');
         } catch (error) {
           showMessage(error.message, 'error');
@@ -703,7 +649,7 @@
         }
       });
 
-      loadData().then(prefillFirstEntry).catch((error) => {
+      loadData().then(prefillWorkoutExercise).catch((error) => {
         showMessage(`Daten konnten nicht geladen werden: ${error.message}`, 'error');
       });
     </script>
