@@ -1,10 +1,12 @@
 [
   {
     "id": "pullups",
-    "name": "Klimmzüge"
+    "name": "Klimmzüge",
+    "setCount": 4
   },
   {
     "id": "pushups",
-    "name": "Liegestütze"
+    "name": "Liegestütze",
+    "setCount": 4
   }
 ]

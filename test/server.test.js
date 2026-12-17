@@ -24,8 +24,8 @@ test('starts with the default exercise catalog and serves the offline frontend',
   const exercisesResponse = await fetch(`${baseUrl}/api/exercises`);
   assert.equal(exercisesResponse.status, 200);
   assert.deepEqual(await exercisesResponse.json(), [
-    { id: 'pullups', name: 'Klimmzüge' },
-    { id: 'pushups', name: 'Liegestütze' },
+    { id: 'pullups', name: 'Klimmzüge', setCount: 4 },
+    { id: 'pushups', name: 'Liegestütze', setCount: 4 },
   ]);
 
   const pageResponse = await fetch(baseUrl);
@@ -38,6 +38,8 @@ test('starts with the default exercise catalog and serves the offline frontend',
   assert.match(page, /id="tab-history"/);
   assert.match(page, /id="workout-exercise"/);
   assert.doesNotMatch(page, /id="add-entry"/);
+  assert.doesNotMatch(page, /id="set-count"/);
+  assert.match(page, /id="new-exercise-set-count"/);
   const picoResponse = await fetch(`${baseUrl}/vendor/pico/pico.min.css`);
   assert.equal(picoResponse.status, 200);
 });
@@ -79,10 +81,19 @@ test('creates unique exercise IDs and rejects duplicate names', async () => {
   const first = await fetch(`${baseUrl}/api/exercises`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: 'Bankdrücken' }),
+    body: JSON.stringify({ name: 'Bankdrücken', setCount: 5 }),
   });
   assert.equal(first.status, 201);
-  assert.equal((await first.json()).id, 'bankdrucken');
+  const created = await first.json();
+  assert.equal(created.id, 'bankdrucken');
+  assert.equal(created.setCount, 5);
+
+  const invalidSets = await fetch(`${baseUrl}/api/exercises`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Kreuzheben', setCount: 31 }),
+  });
+  assert.equal(invalidSets.status, 400);
 
   const duplicate = await fetch(`${baseUrl}/api/exercises`, {
     method: 'POST',

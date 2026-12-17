@@ -242,8 +242,7 @@
                 <select id="workout-exercise" name="exerciseId" required></select>
               </label>
 
-              <label for="set-count">Anzahl der Sätze</label>
-              <input id="set-count" type="number" min="1" max="30" step="1" value="4" required>
+              <p id="set-count-label" class="muted"></p>
               <div id="repetition-fields" class="reps-grid"></div>
 
               <label for="workout-notes">Notizen <small>(optional)</small></label>
@@ -258,6 +257,9 @@
             <form id="exercise-form" class="inline-controls">
               <label for="new-exercise">Übungsliste erweitern
                 <input id="new-exercise" name="name" type="text" maxlength="80" placeholder="z. B. Kniebeugen" required>
+              </label>
+              <label for="new-exercise-set-count">Anzahl der Sätze
+                <input id="new-exercise-set-count" name="setCount" type="number" min="1" max="30" step="1" value="4" required>
               </label>
               <button type="submit" class="secondary">Neue Übung hinzufügen</button>
             </form>
@@ -300,7 +302,7 @@
       const formMessage = document.querySelector('#form-message');
       const exerciseSelect = document.querySelector('#chart-exercise');
       const workoutExerciseSelect = document.querySelector('#workout-exercise');
-      const setCount = document.querySelector('#set-count');
+      const setCountLabel = document.querySelector('#set-count-label');
       const repetitionFields = document.querySelector('#repetition-fields');
       const historyContainer = document.querySelector('#workout-history');
       const chartCanvas = document.querySelector('#weekly-chart');
@@ -378,8 +380,11 @@
       function prefillWorkoutExercise() {
         if (!workoutExerciseSelect.value) return;
         const previousSets = latestSetsFor(workoutExerciseSelect.value);
-        setCount.value = String(previousSets.length || 4);
-        createRepetitionFields(repetitionFields, previousSets.length ? previousSets : Array(4).fill(''));
+        const exercise = exercises.find((item) => item.id === workoutExerciseSelect.value);
+        const setCount = exercise?.setCount || 4;
+        setCountLabel.textContent = `Anzahl der Sätze: ${setCount}`;
+        const values = Array.from({ length: setCount }, (_, index) => previousSets[index] || '');
+        createRepetitionFields(repetitionFields, values);
       }
 
       function drawChart() {
@@ -565,16 +570,6 @@
       document.querySelector('#workout-date').value = todayLocal();
       createRepetitionFields(repetitionFields, Array(4).fill(''));
 
-      setCount.addEventListener('input', () => {
-        const amount = Number(setCount.value);
-        if (!Number.isInteger(amount) || amount < 1 || amount > 30) {
-          repetitionFields.replaceChildren();
-          return;
-        }
-        const currentValues = [...repetitionFields.querySelectorAll('input')].map((input) => input.value);
-        createRepetitionFields(repetitionFields, Array.from({ length: amount }, (_, index) => currentValues[index] || ''));
-      });
-
       workoutExerciseSelect.addEventListener('change', prefillWorkoutExercise);
 
       const tabLabels = [...document.querySelectorAll('nav[role="tab-control"] label')];
@@ -629,12 +624,13 @@
       document.querySelector('#exercise-form').addEventListener('submit', async (event) => {
         event.preventDefault();
         const input = document.querySelector('#new-exercise');
+        const setCountInput = document.querySelector('#new-exercise-set-count');
         const submit = event.currentTarget.querySelector('button[type="submit"]');
         submit.disabled = true;
         try {
           const exercise = await api('/api/exercises', {
             method: 'POST',
-            body: JSON.stringify({ name: input.value }),
+            body: JSON.stringify({ name: input.value, setCount: Number(setCountInput.value) }),
           });
           input.value = '';
           await loadData();

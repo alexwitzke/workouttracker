@@ -4,8 +4,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const DEFAULT_EXERCISES = [
-  { id: 'pullups', name: 'Klimmzüge' },
-  { id: 'pushups', name: 'Liegestütze' },
+  { id: 'pullups', name: 'Klimmzüge', setCount: 4 },
+  { id: 'pushups', name: 'Liegestütze', setCount: 4 },
 ];
 
 class HttpError extends Error {
@@ -79,6 +79,16 @@ function createApp(options = {}) {
   if (!fs.existsSync(exerciseFile)) {
     writeJsonAtomically(exerciseFile, DEFAULT_EXERCISES);
   }
+  const exercises = readJsonArray(exerciseFile);
+  const normalizedExercises = exercises.map((exercise) => ({
+    ...exercise,
+    setCount: Number.isInteger(exercise.setCount) && exercise.setCount >= 1 && exercise.setCount <= 30
+      ? exercise.setCount
+      : 4,
+  }));
+  if (JSON.stringify(normalizedExercises) !== JSON.stringify(exercises)) {
+    writeJsonAtomically(exerciseFile, normalizedExercises);
+  }
   if (!fs.existsSync(workoutFile)) {
     writeJsonAtomically(workoutFile, []);
   }
@@ -99,13 +109,17 @@ function createApp(options = {}) {
     if (!name || name.length > 80) {
       throw new HttpError(400, 'Der Übungsname muss zwischen 1 und 80 Zeichen lang sein.');
     }
+    const setCount = body.setCount === undefined ? 4 : body.setCount;
+    if (!Number.isInteger(setCount) || setCount < 1 || setCount > 30) {
+      throw new HttpError(400, 'Die Anzahl der Sätze muss eine ganze Zahl zwischen 1 und 30 sein.');
+    }
 
     const exercises = readJsonArray(exerciseFile);
     if (exercises.some((exercise) => exercise.name.toLocaleLowerCase('de') === name.toLocaleLowerCase('de'))) {
       throw new HttpError(409, 'Diese Übung ist bereits vorhanden.');
     }
 
-    const exercise = { id: createExerciseId(name, exercises), name };
+    const exercise = { id: createExerciseId(name, exercises), name, setCount };
     exercises.push(exercise);
     writeJsonAtomically(exerciseFile, exercises);
     response.status(201).json(exercise);
@@ -134,13 +148,16 @@ function createApp(options = {}) {
 
     const exercises = readJsonArray(exerciseFile);
     const normalizedEntries = entries.map((entry) => {
-      if (!entry || typeof entry.exerciseId !== 'string'
-        || !exercises.some((exercise) => exercise.id === entry.exerciseId)) {
+      if (!entry || typeof entry.exerciseId !== 'string') {
         throw new HttpError(400, 'Eine ausgewählte Übung ist ungültig.');
       }
-      if (!Array.isArray(entry.sets) || entry.sets.length === 0 || entry.sets.length > 30
+      const exercise = exercises.find((item) => item.id === entry.exerciseId);
+      if (!exercise) {
+        throw new HttpError(400, 'Eine ausgewählte Übung ist ungültig.');
+      }
+      if (!Array.isArray(entry.sets) || entry.sets.length !== exercise.setCount
         || entry.sets.some((reps) => !Number.isInteger(reps) || reps < 1 || reps > 1000)) {
-        throw new HttpError(400, 'Jede Übung benötigt 1 bis 30 Sätze mit jeweils 1 bis 1000 Wiederholungen.');
+        throw new HttpError(400, `Diese Übung benötigt genau ${exercise.setCount} Sätze mit jeweils 1 bis 1000 Wiederholungen.`);
       }
 
       return { exerciseId: entry.exerciseId, sets: entry.sets };
