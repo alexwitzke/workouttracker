@@ -486,7 +486,7 @@
         });
         const metricLabel = metric === 'total' ? 'Gesamtwiederholungen'
           : metric === 'max' ? 'Maximaler Satz' : 'Durchschnitt pro Satz';
-        caption.textContent = `${metricLabel} je Trainingstag.`;
+        caption.textContent = `${metricLabel} je Trainingstag. Die letzten 50 Trainingstage werden angezeigt.`;
       }
 
       function renderHistory() {

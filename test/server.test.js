@@ -107,3 +107,19 @@ test('aggregates workout values per training day', () => {
   assert.equal(aggregateDaily(workouts, 'pushups', 'max').get('2026-12-15'), 17);
   assert.equal(aggregateDaily(workouts, 'pushups', 'average').get('2026-12-15'), 11);
 });
+
+test('limits chart data to the latest 50 training days', () => {
+  const workouts = Array.from({ length: 55 }, (_, index) => {
+    const date = new Date(Date.UTC(2026, 0, 1 + index));
+    return {
+      date: date.toISOString().slice(0, 10),
+      entries: [{ exerciseId: 'pushups', sets: [index + 1] }],
+    };
+  });
+
+  const daily = aggregateDaily(workouts, 'pushups', 'total');
+  assert.equal(daily.size, 50);
+  assert.equal(daily.has('2026-01-05'), false);
+  assert.equal(daily.has('2026-02-23'), true);
+  assert.equal(daily.has('2026-02-24'), true);
+});

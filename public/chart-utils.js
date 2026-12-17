@@ -5,7 +5,7 @@
   }
   root.ChartUtils = utils;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  function aggregateDaily(workouts, exerciseId, metric) {
+  function aggregateDaily(workouts, exerciseId, metric, limit = 50) {
     const valuesByDate = new Map();
 
     for (const workout of workouts) {
@@ -18,7 +18,11 @@
     }
 
     const result = new Map();
-    for (const [date, values] of [...valuesByDate].sort(([left], [right]) => left.localeCompare(right))) {
+    const sortedDates = [...valuesByDate]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .slice(-limit);
+
+    for (const [date, values] of sortedDates) {
       const total = values.reduce((sum, value) => sum + value, 0);
       result.set(date, metric === 'total' ? total
         : metric === 'max' ? Math.max(...values)
