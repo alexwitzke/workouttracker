@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { after, before, test } = require('node:test');
-const { createApp } = require('../server');
+const { createApp, mergeWorkoutsByDate } = require('../server');
 const { aggregateDaily } = require('../public/chart-utils');
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'workout-tracker-'));
@@ -150,4 +150,16 @@ test('limits chart data to the latest 50 training days', () => {
   assert.equal(daily.has('2026-01-05'), false);
   assert.equal(daily.has('2026-02-23'), true);
   assert.equal(daily.has('2026-02-24'), true);
+});
+
+test('migrates separate workouts on the same day into one record', () => {
+  const migrated = mergeWorkoutsByDate([
+    { id: 1, date: '2026-12-15', entries: [{ exerciseId: 'pullups', sets: [7, 4, 3, 2] }], notes: '' },
+    { id: 2, date: '2026-12-15', entries: [{ exerciseId: 'pushups', sets: [17, 12, 8, 7] }], notes: 'Nachmittags' },
+  ]);
+
+  assert.equal(migrated.length, 1);
+  assert.equal(migrated[0].id, 2);
+  assert.deepEqual(migrated[0].entries.map((entry) => entry.exerciseId), ['pullups', 'pushups']);
+  assert.equal(migrated[0].notes, 'Nachmittags');
 });

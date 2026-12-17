@@ -52,6 +52,45 @@ function isValidDate(date) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
 }
 
+function mergeWorkoutsByDate(workouts) {
+  const mergedByDate = new Map();
+
+  for (const workout of [...workouts].sort((left, right) =>
+    Number(left.id) - Number(right.id))) {
+    if (!workout || typeof workout.date !== 'string') continue;
+    const existing = mergedByDate.get(workout.date);
+    if (!existing) {
+      mergedByDate.set(workout.date, {
+        id: workout.id,
+        date: workout.date,
+        entries: [...(Array.isArray(workout.entries) ? workout.entries : [])],
+        notes: typeof workout.notes === 'string' ? workout.notes : '',
+      });
+      continue;
+    }
+
+    existing.id = workout.id;
+    for (const entry of Array.isArray(workout.entries) ? workout.entries : []) {
+      const index = existing.entries.findIndex((item) => item.exerciseId === entry.exerciseId);
+      if (index >= 0) {
+        existing.entries[index] = entry;
+      } else {
+        existing.entries.push(entry);
+      }
+    }
+    if (typeof workout.notes === 'string' && workout.notes.trim()) {
+      if (existing.notes && existing.notes !== workout.notes) {
+        existing.notes = `${existing.notes}\n${workout.notes.trim()}`;
+      } else if (!existing.notes) {
+        existing.notes = workout.notes.trim();
+      }
+    }
+  }
+
+  return [...mergedByDate.values()].sort((left, right) =>
+    right.date.localeCompare(left.date) || Number(right.id) - Number(left.id));
+}
+
 function createExerciseId(name, exercises) {
   const baseId = name
     .normalize('NFKD')
@@ -91,6 +130,11 @@ function createApp(options = {}) {
   }
   if (!fs.existsSync(workoutFile)) {
     writeJsonAtomically(workoutFile, []);
+  }
+  const workouts = readJsonArray(workoutFile);
+  const migratedWorkouts = mergeWorkoutsByDate(workouts);
+  if (JSON.stringify(migratedWorkouts) !== JSON.stringify(workouts)) {
+    writeJsonAtomically(workoutFile, migratedWorkouts);
   }
 
   const app = express();
@@ -240,4 +284,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApp };
+module.exports = { createApp, mergeWorkoutsByDate };
