@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="de" data-theme="auto">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111827">
+    <title>Workout Tracker</title>
+    <link rel="stylesheet" href="/vendor/pico/pico.min.css">
+    <style>
+      :root {
+        color-scheme: light dark;
+        --pico-font-size: 100%;
+      }
+
+      body {
+        padding-bottom: 3rem;
+      }
+
+      header.container {
+        padding-top: 2rem;
+        padding-bottom: 1rem;
+      }
+
+      hgroup {
+        margin-bottom: 0;
+      }
+
+      main.container {
+        display: grid;
+        gap: 1.25rem;
+        max-width: 62rem;
+      }
+
+      nav[role="tab-control"] {
+        margin-bottom: 0;
+      }
+
+      nav[role="tab-control"] ul {
+        width: 100%;
+        border-bottom: 1px solid var(--pico-muted-border-color);
+      }
+
+      nav[role="tab-control"] li {
+        flex: 1 1 0;
+        text-align: center;
+      }
+
+      nav[role="tab-control"] label {
+        display: block;
+        margin: 0;
+        padding: 0.75rem 1rem;
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        color: var(--pico-muted-color);
+      }
+
+      nav[role="tab-control"] label.active {
+        color: var(--pico-primary);
+        border-bottom-color: var(--pico-primary);
+      }
+
+      [role="tabs"],
+      [role="tabs"] section {
+        display: flex;
+        width: 100%;
+        flex-wrap: wrap;
+      }
+
+      [role="tabs"] [type="radio"] + section.panel {
+        display: none;
+      }
+
+      [role="tabs"] [type="radio"]:checked + section.panel {
+        display: block;
+      }
+
+      section.panel {
+        margin: 0;
+        padding: clamp(1rem, 3vw, 1.5rem);
+        border: 1px solid var(--pico-muted-border-color);
+        border-radius: var(--pico-border-radius);
+        background: var(--pico-card-background-color);
+        box-shadow: var(--pico-card-box-shadow);
+      }
+
+      .entry-card {
+        padding: 1rem;
+        margin-bottom: 1rem;
+        border: 1px solid var(--pico-muted-border-color);
+        border-radius: var(--pico-border-radius);
+      }
+
+      .entry-header,
+      .workout-header,
+      .inline-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .entry-header h3 {
+        margin-bottom: 0.75rem;
+      }
+
+      .entry-header button,
+      .workout-header button {
+        width: auto;
+        margin-bottom: 0;
+      }
+
+      .reps-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+        gap: 0.65rem;
+      }
+
+      .reps-grid label {
+        margin-bottom: 0;
+      }
+
+      .inline-controls {
+        align-items: end;
+        justify-content: start;
+        flex-wrap: wrap;
+      }
+
+      .inline-controls > label {
+        flex: 1 1 12rem;
+      }
+
+      .inline-controls > button {
+        width: auto;
+      }
+
+      .workout-list {
+        display: grid;
+        gap: 0.75rem;
+      }
+
+      .workout-card {
+        margin: 0;
+        padding: 1rem;
+        border: 1px solid var(--pico-muted-border-color);
+        border-radius: var(--pico-border-radius);
+      }
+
+      .workout-card p:last-child {
+        margin-bottom: 0;
+      }
+
+      .workout-header time {
+        font-weight: 700;
+      }
+
+      .chart-wrap {
+        position: relative;
+        width: 100%;
+        min-height: 16rem;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 16rem;
+      }
+
+      .muted,
+      .chart-caption {
+        color: var(--pico-muted-color);
+      }
+
+      .notice {
+        min-height: 1.5rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .notice[data-kind="error"] {
+        color: var(--pico-del-color);
+      }
+
+      .notice[data-kind="success"] {
+        color: var(--pico-ins-color);
+      }
+
+      .form-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
+
+      .form-actions button {
+        width: auto;
+      }
+
+      @media (max-width: 480px) {
+        header.container {
+          padding-top: 1.25rem;
+        }
+
+        .workout-header {
+          align-items: flex-start;
+        }
+
+        .chart-wrap,
+        canvas {
+          min-height: 14rem;
+          height: 14rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="container">
+      <hgroup>
+        <h1>Workout Tracker</h1>
+        <p>Training festhalten. Fortschritt sehen.</p>
+      </hgroup>
+    </header>
+
+    <main class="container">
+      <nav role="tab-control" aria-label="Bereiche">
+        <ul>
+          <li><label for="tab-record" class="active" role="tab" aria-controls="record-panel" aria-selected="true">Training erfassen</label></li>
+          <li><label for="tab-chart" role="tab" aria-controls="chart-panel" aria-selected="false">Wochen-Entwicklung</label></li>
+          <li><label for="tab-history" role="tab" aria-controls="history-panel" aria-selected="false">Trainingsverlauf</label></li>
+        </ul>
+      </nav>
+
+      <div role="tabs">
+        <section>
+          <input hidden type="radio" name="tabs" id="tab-record" checked>
+          <section class="panel" id="record-panel" role="tabpanel" aria-labelledby="record-heading">
+            <h2 id="record-heading">Training erfassen</h2>
+            <p id="form-message" class="notice" role="status" aria-live="polite"></p>
+            <form id="workout-form">
+              <label for="workout-date">Datum</label>
+              <input id="workout-date" name="date" type="date" required>
+
+              <div id="entries"></div>
+              <button id="add-entry" type="button" class="secondary outline">+ Übung hinzufügen</button>
+
+              <label for="workout-notes">Notizen <small>(optional)</small></label>
+              <textarea id="workout-notes" name="notes" rows="2" maxlength="1000"></textarea>
+
+              <div class="form-actions">
+                <button type="submit">Training speichern</button>
+              </div>
+            </form>
+
+            <hr>
+            <form id="exercise-form" class="inline-controls">
+              <label for="new-exercise">Übungsliste erweitern
+                <input id="new-exercise" name="name" type="text" maxlength="80" placeholder="z. B. Kniebeugen" required>
+              </label>
+              <button type="submit" class="secondary">Neue Übung hinzufügen</button>
+            </form>
+          </section>
+
+          <input hidden type="radio" name="tabs" id="tab-chart">
+          <section class="panel" id="chart-panel" role="tabpanel" aria-labelledby="chart-heading">
+            <h2 id="chart-heading">Wochen-Entwicklung</h2>
+            <div class="inline-controls">
+              <label for="chart-exercise">Übung
+                <select id="chart-exercise"></select>
+              </label>
+              <label for="chart-metric">Messwert
+                <select id="chart-metric">
+                  <option value="total">Gesamtwiederholungen (∑)</option>
+                  <option value="max">Maximaler Satz (Max)</option>
+                  <option value="average">Durchschnitt pro Satz (Ø)</option>
+                </select>
+              </label>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="weekly-chart" role="img" aria-label="Liniendiagramm der wöchentlichen Trainingsentwicklung"></canvas>
+            </div>
+            <p id="chart-caption" class="chart-caption" aria-live="polite"></p>
+          </section>
+
+          <input hidden type="radio" name="tabs" id="tab-history">
+          <section class="panel" id="history-panel" role="tabpanel" aria-labelledby="history-heading">
+            <h2 id="history-heading">Trainingsverlauf</h2>
+            <div id="workout-history" class="workout-list"></div>
+            <p id="empty-history" class="muted">Noch keine Trainings gespeichert.</p>
+          </section>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      const workoutForm = document.querySelector('#workout-form');
+      const entriesContainer = document.querySelector('#entries');
+      const formMessage = document.querySelector('#form-message');
+      const exerciseSelect = document.querySelector('#chart-exercise');
+      const historyContainer = document.querySelector('#workout-history');
+      const chartCanvas = document.querySelector('#weekly-chart');
+      const chartContext = chartCanvas.getContext('2d');
+      let exercises = [];
+      let workouts = [];
+
+      function todayLocal() {
+        const now = new Date();
+        const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 10);
+      }
+
+      function showMessage(message, kind = '') {
+        formMessage.textContent = message;
+        formMessage.dataset.kind = kind;
+      }
+
+      async function api(url, options = {}) {
+        const response = await fetch(url, {
+          ...options,
+          headers: {
+            ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+            ...options.headers,
+          },
+        });
+        if (!response.ok) {
+          const result = await response.json().catch(() => ({}));
+          throw new Error(result.error || `Anfrage fehlgeschlagen (${response.status}).`);
+        }
+        return response.status === 204 ? null : response.json();
+      }
+
+      function fillExerciseSelect(select, selectedValue = '') {
+        select.replaceChildren();
+        for (const exercise of exercises) {
+          const option = document.createElement('option');
+          option.value = exercise.id;
+          option.textContent = exercise.name;
+          select.append(option);
+        }
+        if (selectedValue && exercises.some((exercise) => exercise.id === selectedValue)) {
+          select.value = selectedValue;
+        }
+      }
+
+      function createRepetitionFields(container, values) {
+        container.replaceChildren();
+        values.forEach((value, index) => {
+          const label = document.createElement('label');
+          label.textContent = `Satz ${index + 1}`;
+          const input = document.createElement('input');
+          input.type = 'number';
+          input.min = '1';
+          input.max = '1000';
+          input.step = '1';
+          input.inputMode = 'numeric';
+          input.required = true;
+          input.value = value ?? '';
+          input.setAttribute('aria-label', `Wiederholungen für Satz ${index + 1}`);
+          label.append(input);
+          container.append(label);
+        });
+      }
+
+      function latestSetsFor(exerciseId) {
+        for (const workout of workouts) {
+          const entry = workout.entries.find((item) => item.exerciseId === exerciseId);
+          if (entry) return entry.sets;
+        }
+        return [];
+      }
+
+      function prefillFirstEntry() {
+        const select = entriesContainer.querySelector('.entry-card select');
+        if (select) select.dispatchEvent(new Event('change'));
+      }
+
+      function updateRemoveButtons() {
+        const cards = [...entriesContainer.querySelectorAll('.entry-card')];
+        cards.forEach((card) => {
+          card.querySelector('.remove-entry').hidden = cards.length === 1;
+        });
+      }
+
+      function addEntry(selectedId = '') {
+        const card = document.createElement('div');
+        card.className = 'entry-card';
+
+        const header = document.createElement('div');
+        header.className = 'entry-header';
+        const title = document.createElement('h3');
+        title.textContent = `Übung ${entriesContainer.children.length + 1}`;
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'remove-entry secondary outline';
+        remove.textContent = 'Entfernen';
+        remove.addEventListener('click', () => {
+          card.remove();
+          [...entriesContainer.querySelectorAll('.entry-card h3')].forEach((heading, index) => {
+            heading.textContent = `Übung ${index + 1}`;
+          });
+          updateRemoveButtons();
+        });
+        header.append(title, remove);
+
+        const exerciseLabel = document.createElement('label');
+        exerciseLabel.textContent = 'Übung';
+        const select = document.createElement('select');
+        select.required = true;
+        fillExerciseSelect(select, selectedId);
+        exerciseLabel.append(select);
+
+        const countLabel = document.createElement('label');
+        countLabel.textContent = 'Anzahl der Sätze';
+        const count = document.createElement('input');
+        count.type = 'number';
+        count.min = '1';
+        count.max = '30';
+        count.step = '1';
+        count.value = '4';
+        count.required = true;
+        countLabel.append(count);
+
+        const reps = document.createElement('div');
+        reps.className = 'reps-grid';
+        createRepetitionFields(reps, Array(4).fill(''));
+
+        count.addEventListener('input', () => {
+          const amount = Number(count.value);
+          if (!Number.isInteger(amount) || amount < 1 || amount > 30) {
+            reps.replaceChildren();
+            return;
+          }
+          const currentValues = [...reps.querySelectorAll('input')].map((input) => input.value);
+          createRepetitionFields(reps, Array.from({ length: amount }, (_, index) => currentValues[index] || ''));
+        });
+        select.addEventListener('change', () => {
+          const previousSets = latestSetsFor(select.value);
+          count.value = String(previousSets.length || 4);
+          createRepetitionFields(reps, previousSets.length ? previousSets : Array(4).fill(''));
+        });
+
+        card.append(header, exerciseLabel, countLabel, reps);
+        entriesContainer.append(card);
+        updateRemoveButtons();
+      }
+
+      function isoWeek(dateString) {
+        const date = new Date(`${dateString}T00:00:00.000Z`);
+        const weekday = date.getUTCDay() || 7;
+        date.setUTCDate(date.getUTCDate() + 4 - weekday);
+        const year = date.getUTCFullYear();
+        const yearStart = new Date(Date.UTC(year, 0, 1));
+        const week = Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
+        return `${year}-W${String(week).padStart(2, '0')}`;
+      }
+
+      function mondayOfWeek(weekKey) {
+        const [yearText, weekText] = weekKey.split('-W');
+        const year = Number(yearText);
+        const week = Number(weekText);
+        const janFourth = new Date(Date.UTC(year, 0, 4));
+        const weekday = janFourth.getUTCDay() || 7;
+        janFourth.setUTCDate(janFourth.getUTCDate() - weekday + 1 + (week - 1) * 7);
+        return janFourth;
+      }
+
+      function drawChart() {
+        const bounds = chartCanvas.getBoundingClientRect();
+        if (!bounds.width) return;
+        const pixelRatio = window.devicePixelRatio || 1;
+        chartCanvas.width = Math.round(bounds.width * pixelRatio);
+        chartCanvas.height = Math.round(bounds.height * pixelRatio);
+        chartContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+        const width = bounds.width;
+        const height = bounds.height;
+        const left = 48;
+        const right = 16;
+        const top = 24;
+        const bottom = 40;
+        const plotWidth = width - left - right;
+        const plotHeight = height - top - bottom;
+        const exerciseId = exerciseSelect.value;
+        const metric = document.querySelector('#chart-metric').value;
+        const weekly = new Map();
+
+        for (const workout of workouts) {
+          const key = isoWeek(workout.date);
+          for (const entry of workout.entries) {
+            if (entry.exerciseId !== exerciseId) continue;
+            const values = weekly.get(key) || [];
+            values.push(...entry.sets);
+            weekly.set(key, values);
+          }
+        }
+
+        chartContext.clearRect(0, 0, width, height);
+        const style = getComputedStyle(document.documentElement);
+        const textColor = style.getPropertyValue('--pico-color').trim() || '#333';
+        const mutedColor = style.getPropertyValue('--pico-muted-color').trim() || '#777';
+        const lineColor = style.getPropertyValue('--pico-primary').trim() || '#1474c4';
+        chartContext.font = '12px system-ui, sans-serif';
+        chartContext.fillStyle = mutedColor;
+        chartContext.strokeStyle = mutedColor;
+        chartContext.lineWidth = 1;
+
+        const keys = [...weekly.keys()].sort();
+        const caption = document.querySelector('#chart-caption');
+        if (!keys.length) {
+          chartContext.fillStyle = mutedColor;
+          chartContext.textAlign = 'center';
+          chartContext.fillText('Noch keine Daten für diese Übung.', width / 2, height / 2);
+          caption.textContent = 'Wochen ohne Training werden als Lücken dargestellt.';
+          return;
+        }
+
+        const metricValues = new Map();
+        for (const [key, values] of weekly) {
+          const total = values.reduce((sum, value) => sum + value, 0);
+          metricValues.set(key, metric === 'total' ? total
+            : metric === 'max' ? Math.max(...values)
+              : total / values.length);
+        }
+
+        const start = mondayOfWeek(keys[0]);
+        const end = mondayOfWeek(keys[keys.length - 1]);
+        const points = [];
+        for (const date = new Date(start); date <= end; date.setUTCDate(date.getUTCDate() + 7)) {
+          const key = isoWeek(date.toISOString().slice(0, 10));
+          points.push({ key, value: metricValues.get(key) ?? null });
+        }
+
+        const maxValue = Math.max(...metricValues.values(), 1);
+        const axisMax = Math.ceil(maxValue / 5) * 5 || 5;
+        chartContext.textAlign = 'right';
+        chartContext.textBaseline = 'middle';
+        for (let tick = 0; tick <= 4; tick += 1) {
+          const value = axisMax - (axisMax * tick / 4);
+          const y = top + (plotHeight * tick / 4);
+          chartContext.beginPath();
+          chartContext.moveTo(left, y);
+          chartContext.lineTo(width - right, y);
+          chartContext.stroke();
+          chartContext.fillStyle = mutedColor;
+          chartContext.fillText(Number.isInteger(value) ? String(value) : value.toFixed(1), left - 8, y);
+        }
+
+        const xFor = (index) => points.length === 1
+          ? left + plotWidth / 2
+          : left + (plotWidth * index / (points.length - 1));
+        const yFor = (value) => top + plotHeight * (1 - value / axisMax);
+        chartContext.strokeStyle = lineColor;
+        chartContext.fillStyle = lineColor;
+        chartContext.lineWidth = 2;
+        let previousPoint = null;
+        points.forEach((point, index) => {
+          if (point.value === null) {
+            previousPoint = null;
+            return;
+          }
+          const x = xFor(index);
+          const y = yFor(point.value);
+          if (previousPoint) {
+            chartContext.beginPath();
+            chartContext.moveTo(previousPoint.x, previousPoint.y);
+            chartContext.lineTo(x, y);
+            chartContext.stroke();
+          }
+          chartContext.beginPath();
+          chartContext.arc(x, y, 4, 0, Math.PI * 2);
+          chartContext.fill();
+          chartContext.fillStyle = textColor;
+          chartContext.textAlign = 'center';
+          chartContext.textBaseline = 'bottom';
+          chartContext.fillText(Number.isInteger(point.value) ? String(point.value) : point.value.toFixed(1), x, y - 6);
+          chartContext.fillStyle = lineColor;
+          previousPoint = { x, y };
+        });
+
+        chartContext.fillStyle = mutedColor;
+        chartContext.textBaseline = 'top';
+        chartContext.textAlign = 'center';
+        const labelStep = Math.max(1, Math.ceil(points.length / 6));
+        points.forEach((point, index) => {
+          if (index % labelStep === 0 || index === points.length - 1) {
+            chartContext.fillText(point.key, xFor(index), height - bottom + 12);
+          }
+        });
+        const metricLabel = metric === 'total' ? 'Gesamtwiederholungen'
+          : metric === 'max' ? 'Maximaler Satz' : 'Durchschnitt pro Satz';
+        caption.textContent = `${metricLabel} je ISO-Kalenderwoche; Wochen ohne Training bleiben leer.`;
+      }
+
+      function renderHistory() {
+        historyContainer.replaceChildren();
+        document.querySelector('#empty-history').hidden = workouts.length > 0;
+
+        for (const workout of workouts) {
+          const card = document.createElement('article');
+          card.className = 'workout-card';
+          const header = document.createElement('header');
+          header.className = 'workout-header';
+          const date = document.createElement('time');
+          date.dateTime = workout.date;
+          date.textContent = new Date(`${workout.date}T00:00:00`).toLocaleDateString('de-DE', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          });
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'secondary outline';
+          remove.textContent = 'Löschen';
+          remove.setAttribute('aria-label', `Training vom ${date.textContent} löschen`);
+          remove.addEventListener('click', async () => {
+            if (!window.confirm('Möchtest du dieses Training wirklich löschen?')) return;
+            try {
+              await api(`/api/workouts/${encodeURIComponent(workout.id)}`, { method: 'DELETE' });
+              await loadData();
+              showMessage('Training gelöscht.', 'success');
+            } catch (error) {
+              showMessage(error.message, 'error');
+            }
+          });
+          header.append(date, remove);
+          card.append(header);
+
+          let total = 0;
+          for (const entry of workout.entries) {
+            const exercise = exercises.find((item) => item.id === entry.exerciseId);
+            const line = document.createElement('p');
+            const name = document.createElement('strong');
+            name.textContent = exercise ? exercise.name : entry.exerciseId;
+            const sets = entry.sets.join(' - ');
+            total += entry.sets.reduce((sum, reps) => sum + reps, 0);
+            line.append(name, document.createTextNode(`: ${sets}  (∑ ${entry.sets.reduce((sum, reps) => sum + reps, 0)})`));
+            card.append(line);
+          }
+
+          const summary = document.createElement('p');
+          summary.className = 'muted';
+          summary.textContent = `Gesamt: ∑ ${total}`;
+          card.append(summary);
+          if (workout.notes) {
+            const notes = document.createElement('p');
+            notes.textContent = workout.notes;
+            card.append(notes);
+          }
+          historyContainer.append(card);
+        }
+      }
+
+      async function loadData() {
+        [exercises, workouts] = await Promise.all([
+          api('/api/exercises'),
+          api('/api/workouts'),
+        ]);
+        workouts.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+        for (const card of entriesContainer.querySelectorAll('.entry-card')) {
+          const select = card.querySelector('select');
+          const selectedValue = select.value;
+          fillExerciseSelect(select, selectedValue);
+        }
+        const currentChartExercise = exerciseSelect.value;
+        fillExerciseSelect(exerciseSelect, currentChartExercise);
+        renderHistory();
+        drawChart();
+      }
+
+      document.querySelector('#workout-date').value = todayLocal();
+      addEntry();
+
+      const tabLabels = [...document.querySelectorAll('nav[role="tab-control"] label')];
+      tabLabels.forEach((label) => {
+        label.addEventListener('click', () => {
+          tabLabels.forEach((item) => {
+            item.classList.remove('active');
+            item.setAttribute('aria-selected', 'false');
+          });
+          label.classList.add('active');
+          label.setAttribute('aria-selected', 'true');
+          if (label.htmlFor === 'tab-chart') {
+            requestAnimationFrame(drawChart);
+          }
+        });
+      });
+
+      document.querySelector('#add-entry').addEventListener('click', () => addEntry());
+      document.querySelector('#chart-metric').addEventListener('change', drawChart);
+      exerciseSelect.addEventListener('change', drawChart);
+      window.addEventListener('resize', drawChart);
+
+      workoutForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const cards = [...entriesContainer.querySelectorAll('.entry-card')];
+        const entries = cards.map((card) => ({
+          exerciseId: card.querySelector('select').value,
+          sets: [...card.querySelectorAll('.reps-grid input')].map((input) => Number(input.value)),
+        }));
+        const submit = workoutForm.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          await api('/api/workouts', {
+            method: 'POST',
+            body: JSON.stringify({
+              date: document.querySelector('#workout-date').value,
+              entries,
+              notes: document.querySelector('#workout-notes').value,
+            }),
+          });
+          workoutForm.reset();
+          document.querySelector('#workout-date').value = todayLocal();
+          document.querySelector('#workout-notes').value = '';
+          entriesContainer.replaceChildren();
+          addEntry();
+          await loadData();
+          prefillFirstEntry();
+          showMessage('Training gespeichert.', 'success');
+        } catch (error) {
+          showMessage(error.message, 'error');
+        } finally {
+          submit.disabled = false;
+        }
+      });
+
+      document.querySelector('#exercise-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const input = document.querySelector('#new-exercise');
+        const submit = event.currentTarget.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          const exercise = await api('/api/exercises', {
+            method: 'POST',
+            body: JSON.stringify({ name: input.value }),
+          });
+          input.value = '';
+          await loadData();
+          fillExerciseSelect(exerciseSelect, exercise.id);
+          showMessage(`${exercise.name} hinzugefügt.`, 'success');
+        } catch (error) {
+          showMessage(error.message, 'error');
+        } finally {
+          submit.disabled = false;
+        }
+      });
+
+      loadData().then(prefillFirstEntry).catch((error) => {
+        showMessage(`Daten konnten nicht geladen werden: ${error.message}`, 'error');
+      });
+    </script>
+  </body>
+</html>

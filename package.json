@@ -1,0 +1,15 @@
+{
+  "name": "workout-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lokaler Workout-Tracker mit JSON-Speicherung",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@picocss/pico": "^2.1.1",
+    "express": "^5.1.0"
+  }
+}

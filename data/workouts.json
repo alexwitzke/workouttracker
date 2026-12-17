@@ -1,0 +1,98 @@
+[
+  {
+    "id": 1797492356610,
+    "date": "2026-12-15",
+    "entries": [
+      {
+        "exerciseId": "pullups",
+        "sets": [
+          7,
+          4,
+          3,
+          2
+        ]
+      }
+    ],
+    "notes": ""
+  },
+  {
+    "id": 1797492383281,
+    "date": "2026-12-15",
+    "entries": [
+      {
+        "exerciseId": "pushups",
+        "sets": [
+          17,
+          12,
+          8,
+          7
+        ]
+      }
+    ],
+    "notes": ""
+  },
+  {
+    "id": 1797492409951,
+    "date": "2026-12-11",
+    "entries": [
+      {
+        "exerciseId": "pullups",
+        "sets": [
+          6,
+          4,
+          3,
+          6
+        ]
+      }
+    ],
+    "notes": ""
+  },
+  {
+    "id": 1797492431401,
+    "date": "2026-12-11",
+    "entries": [
+      {
+        "exerciseId": "pushups",
+        "sets": [
+          13,
+          9,
+          8,
+          7
+        ]
+      }
+    ],
+    "notes": "Abends"
+  },
+  {
+    "id": 1797492453042,
+    "date": "2026-12-08",
+    "entries": [
+      {
+        "exerciseId": "pullups",
+        "sets": [
+          7,
+          5,
+          4,
+          3
+        ]
+      }
+    ],
+    "notes": ""
+  },
+  {
+    "id": 1797492471096,
+    "date": "2026-12-08",
+    "entries": [
+      {
+        "exerciseId": "pushups",
+        "sets": [
+          16,
+          11,
+          7,
+          6
+        ]
+      }
+    ],
+    "notes": ""
+  }
+]
